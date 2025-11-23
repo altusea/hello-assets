@@ -1,0 +1,225 @@
+import { Account, WeeklyRecord, WeeklySummary, getWeekStartDate } from './types';
+
+const STORAGE_KEYS = {
+  ACCOUNTS: 'assets_accounts',
+  WEEKLY_RECORDS: 'assets_weekly_records'
+};
+
+export class StorageService {
+  // 账户管理
+  static getAccounts(): Account[] {
+    const data = localStorage.getItem(STORAGE_KEYS.ACCOUNTS);
+    return data ? JSON.parse(data) : [];
+  }
+
+  static saveAccount(account: Omit<Account, 'id' | 'createdAt'>): Account {
+    const accounts = this.getAccounts();
+    const newAccount: Account = {
+      ...account,
+      id: this.generateId(),
+      createdAt: new Date().toISOString()
+    };
+
+    accounts.push(newAccount);
+    localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(accounts));
+    return newAccount;
+  }
+
+  static updateAccount(id: string, updates: Partial<Account>): Account | null {
+    const accounts = this.getAccounts();
+    const index = accounts.findIndex(acc => acc.id === id);
+
+    if (index === -1) return null;
+
+    accounts[index] = { ...accounts[index], ...updates };
+    localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(accounts));
+    return accounts[index];
+  }
+
+  static deleteAccount(id: string): boolean {
+    const accounts = this.getAccounts();
+    const filteredAccounts = accounts.filter(acc => acc.id !== id);
+
+    if (filteredAccounts.length === accounts.length) return false;
+
+    localStorage.setItem(STORAGE_KEYS.ACCOUNTS, JSON.stringify(filteredAccounts));
+
+    // 删除相关的周记录
+    this.deleteWeeklyRecordsByAccount(id);
+
+    return true;
+  }
+
+  // 周记录管理
+  static getWeeklyRecords(): WeeklyRecord[] {
+    const data = localStorage.getItem(STORAGE_KEYS.WEEKLY_RECORDS);
+    return data ? JSON.parse(data) : [];
+  }
+
+  static saveWeeklyRecord(record: Omit<WeeklyRecord, 'id' | 'createdAt' | 'updatedAt'>): WeeklyRecord {
+    const records = this.getWeeklyRecords();
+    const now = new Date().toISOString();
+
+    // 检查是否已存在相同的账户和周记录
+    const existingIndex = records.findIndex(
+      r => r.accountId === record.accountId && r.weekStartDate === record.weekStartDate
+    );
+
+    const newRecord: WeeklyRecord = {
+      ...record,
+      id: existingIndex >= 0 ? records[existingIndex].id : this.generateId(),
+      createdAt: existingIndex >= 0 ? records[existingIndex].createdAt : now,
+      updatedAt: now
+    };
+
+    if (existingIndex >= 0) {
+      records[existingIndex] = newRecord;
+    } else {
+      records.push(newRecord);
+    }
+
+    localStorage.setItem(STORAGE_KEYS.WEEKLY_RECORDS, JSON.stringify(records));
+    return newRecord;
+  }
+
+  static deleteWeeklyRecord(id: string): boolean {
+    const records = this.getWeeklyRecords();
+    const filteredRecords = records.filter(r => r.id !== id);
+
+    if (filteredRecords.length === records.length) return false;
+
+    localStorage.setItem(STORAGE_KEYS.WEEKLY_RECORDS, JSON.stringify(filteredRecords));
+    return true;
+  }
+
+  static deleteWeeklyRecordsByAccount(accountId: string): void {
+    const records = this.getWeeklyRecords();
+    const filteredRecords = records.filter(r => r.accountId !== accountId);
+    localStorage.setItem(STORAGE_KEYS.WEEKLY_RECORDS, JSON.stringify(filteredRecords));
+  }
+
+  // 查询功能
+  static getWeeklySummary(weekStartDate: string): WeeklySummary | null {
+    const records = this.getWeeklyRecords();
+    const accounts = this.getAccounts();
+
+    const weekRecords = records.filter(r => r.weekStartDate === weekStartDate);
+
+    if (weekRecords.length === 0) return null;
+
+    const totalBalance = weekRecords.reduce((sum, record) => sum + record.balance, 0);
+
+    const accountDetails = weekRecords.map(record => {
+      const account = accounts.find(acc => acc.id === record.accountId);
+      return {
+        accountId: record.accountId,
+        accountName: account?.name || '未知账户',
+        accountType: account?.type || 'other',
+        balance: record.balance
+      };
+    });
+
+    return {
+      weekStartDate,
+      totalBalance,
+      accounts: accountDetails
+    };
+  }
+
+  static getAllWeeklySummaries(): WeeklySummary[] {
+    const records = this.getWeeklyRecords();
+    const accounts = this.getAccounts();
+
+    // 按周分组
+    const recordsByWeek = records.reduce((acc, record) => {
+      if (!acc[record.weekStartDate]) {
+        acc[record.weekStartDate] = [];
+      }
+      acc[record.weekStartDate].push(record);
+      return acc;
+    }, {} as Record<string, WeeklyRecord[]>);
+
+    // 生成每周汇总
+    return Object.entries(recordsByWeek)
+      .map(([weekStartDate, weekRecords]) => {
+        const totalBalance = weekRecords.reduce((sum, record) => sum + record.balance, 0);
+
+        const accountDetails = weekRecords.map(record => {
+          const account = accounts.find(acc => acc.id === record.accountId);
+          return {
+            accountId: record.accountId,
+            accountName: account?.name || '未知账户',
+            accountType: account?.type || 'other',
+            balance: record.balance
+          };
+        });
+
+        return {
+          weekStartDate,
+          totalBalance,
+          accounts: accountDetails
+        };
+      })
+      .sort((a, b) => b.weekStartDate.localeCompare(a.weekStartDate)); // 按日期降序
+  }
+
+  static getRecentWeeks(count: number = 12): WeeklySummary[] {
+    return this.getAllWeeklySummaries().slice(0, count);
+  }
+
+  static getAccountBalanceHistory(accountId: string, limit: number = 10): WeeklyRecord[] {
+    const records = this.getWeeklyRecords();
+    return records
+      .filter(r => r.accountId === accountId)
+      .sort((a, b) => b.weekStartDate.localeCompare(a.weekStartDate))
+      .slice(0, limit);
+  }
+
+  // 工具方法
+  private static generateId(): string {
+    return Date.now().toString(36) + Math.random().toString(36).substr(2);
+  }
+
+  // 初始化一些示例数据
+  static initializeSampleData(): void {
+    const existingAccounts = this.getAccounts();
+
+    if (existingAccounts.length === 0) {
+      // 创建示例账户
+      const sampleAccounts: Omit<Account, 'id' | 'createdAt'>[] = [
+        {
+          name: '招商银行储蓄卡',
+          type: 'bank',
+          description: '工资卡'
+        },
+        {
+          name: '支付宝余额',
+          type: 'bank',
+          description: '日常消费'
+        },
+        {
+          name: '微信零钱',
+          type: 'bank',
+          description: '日常消费'
+        },
+        {
+          name: '现金',
+          type: 'cash',
+          description: '备用现金'
+        }
+      ];
+
+      const createdAccounts = sampleAccounts.map(account => this.saveAccount(account));
+
+      // 为当前周创建示例记录
+      const currentWeek = getWeekStartDate();
+      createdAccounts.forEach(account => {
+        this.saveWeeklyRecord({
+          accountId: account.id,
+          weekStartDate: currentWeek,
+          balance: Math.floor(Math.random() * 10000) + 1000
+        });
+      });
+    }
+  }
+}

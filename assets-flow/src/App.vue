@@ -1,60 +1,84 @@
 <script setup lang="ts">
-import { ref } from "vue";
-import { invoke } from "@tauri-apps/api/core";
+import { ref, onMounted } from "vue";
+import Dashboard from "./components/Dashboard.vue";
+import AccountManager from "./components/AccountManager.vue";
+import WeeklyRecordManager from "./components/WeeklyRecordManager.vue";
+import { StorageService } from "./storage";
 
-const greetMsg = ref("");
-const name = ref("");
+const currentView = ref<'dashboard' | 'accounts' | 'records'>('dashboard');
 
-async function greet() {
-  // Learn more about Tauri commands at https://tauri.app/develop/calling-rust/
-  greetMsg.value = await invoke("greet", { name: name.value });
-}
+const navigateTo = (view: typeof currentView.value) => {
+  currentView.value = view;
+};
+
+const initializeApp = () => {
+  // 初始化示例数据（仅在没有数据时）
+  StorageService.initializeSampleData();
+};
+
+onMounted(() => {
+  initializeApp();
+});
 </script>
 
 <template>
-  <main class="container">
-    <h1>Welcome to Tauri + Vue</h1>
+  <div class="app">
+    <!-- 导航栏 -->
+    <nav class="navbar">
+      <div class="nav-brand">
+        <h1>💰 资产记账</h1>
+      </div>
+      <div class="nav-menu">
+        <button
+          @click="navigateTo('dashboard')"
+          :class="['nav-btn', { active: currentView === 'dashboard' }]"
+        >
+          📊 总览
+        </button>
+        <button
+          @click="navigateTo('records')"
+          :class="['nav-btn', { active: currentView === 'records' }]"
+        >
+          📝 记录
+        </button>
+        <button
+          @click="navigateTo('accounts')"
+          :class="['nav-btn', { active: currentView === 'accounts' }]"
+        >
+          🏦 账户
+        </button>
+      </div>
+    </nav>
 
-    <div class="row">
-      <a href="https://vite.dev" target="_blank">
-        <img src="/vite.svg" class="logo vite" alt="Vite logo" />
-      </a>
-      <a href="https://tauri.app" target="_blank">
-        <img src="/tauri.svg" class="logo tauri" alt="Tauri logo" />
-      </a>
-      <a href="https://vuejs.org/" target="_blank">
-        <img src="./assets/vue.svg" class="logo vue" alt="Vue logo" />
-      </a>
-    </div>
-    <p>Click on the Tauri, Vite, and Vue logos to learn more.</p>
-
-    <form class="row" @submit.prevent="greet">
-      <input id="greet-input" v-model="name" placeholder="Enter a name..." />
-      <button type="submit">Greet</button>
-    </form>
-    <p>{{ greetMsg }}</p>
-  </main>
+    <!-- 主内容区 -->
+    <main class="main-content">
+      <Dashboard
+        v-if="currentView === 'dashboard'"
+        @add-record="navigateTo('records')"
+        @manage-accounts="navigateTo('accounts')"
+        @view-history="navigateTo('records')"
+      />
+      <WeeklyRecordManager v-else-if="currentView === 'records'" />
+      <AccountManager v-else-if="currentView === 'accounts'" />
+    </main>
+  </div>
 </template>
 
-<style scoped>
-.logo.vite:hover {
-  filter: drop-shadow(0 0 2em #747bff);
-}
-
-.logo.vue:hover {
-  filter: drop-shadow(0 0 2em #249b73);
-}
-
-</style>
 <style>
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
 :root {
-  font-family: Inter, Avenir, Helvetica, Arial, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, 'Open Sans', 'Helvetica Neue', sans-serif;
   font-size: 16px;
-  line-height: 24px;
+  line-height: 1.5;
   font-weight: 400;
 
-  color: #0f0f0f;
-  background-color: #f6f6f6;
+  color: #333;
+  background-color: #f5f7fa;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
@@ -63,98 +87,118 @@ async function greet() {
   -webkit-text-size-adjust: 100%;
 }
 
-.container {
+body {
   margin: 0;
-  padding-top: 10vh;
+  background-color: #f5f7fa;
+}
+
+.app {
+  min-height: 100vh;
   display: flex;
   flex-direction: column;
-  justify-content: center;
-  text-align: center;
 }
 
-.logo {
-  height: 6em;
-  padding: 1.5em;
-  will-change: filter;
-  transition: 0.75s;
-}
-
-.logo.tauri:hover {
-  filter: drop-shadow(0 0 2em #24c8db);
-}
-
-.row {
+.navbar {
+  background: white;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  position: sticky;
+  top: 0;
+  z-index: 100;
   display: flex;
-  justify-content: center;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0 24px;
+  height: 64px;
 }
 
-a {
-  font-weight: 500;
-  color: #646cff;
-  text-decoration: inherit;
+.nav-brand h1 {
+  font-size: 20px;
+  color: #333;
+  margin: 0;
 }
 
-a:hover {
-  color: #535bf2;
+.nav-menu {
+  display: flex;
+  gap: 8px;
 }
 
-h1 {
-  text-align: center;
-}
-
-input,
-button {
-  border-radius: 8px;
-  border: 1px solid transparent;
-  padding: 0.6em 1.2em;
-  font-size: 1em;
-  font-weight: 500;
-  font-family: inherit;
-  color: #0f0f0f;
-  background-color: #ffffff;
-  transition: border-color 0.25s;
-  box-shadow: 0 2px 2px rgba(0, 0, 0, 0.2);
-}
-
-button {
+.nav-btn {
+  padding: 8px 16px;
+  border: none;
+  background: transparent;
+  color: #666;
   cursor: pointer;
+  border-radius: 6px;
+  font-size: 14px;
+  font-weight: 500;
+  transition: all 0.2s;
 }
 
-button:hover {
-  border-color: #396cd8;
-}
-button:active {
-  border-color: #396cd8;
-  background-color: #e8e8e8;
+.nav-btn:hover {
+  background: #f5f7fa;
+  color: #333;
 }
 
-input,
-button {
-  outline: none;
+.nav-btn.active {
+  background: #1976d2;
+  color: white;
 }
 
-#greet-input {
-  margin-right: 5px;
+.main-content {
+  flex: 1;
+  min-height: calc(100vh - 64px);
+}
+
+@media (max-width: 768px) {
+  .navbar {
+    padding: 0 16px;
+    flex-direction: column;
+    height: auto;
+    padding-top: 12px;
+    padding-bottom: 12px;
+  }
+
+  .nav-brand h1 {
+    font-size: 18px;
+    margin-bottom: 8px;
+  }
+
+  .main-content {
+    min-height: calc(100vh - 88px);
+  }
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    color: #f6f6f6;
-    background-color: #2f2f2f;
+    color: #f5f7fa;
+    background-color: #1a1a1a;
   }
 
-  a:hover {
-    color: #24c8db;
+  body {
+    background-color: #1a1a1a;
   }
 
-  input,
-  button {
-    color: #ffffff;
-    background-color: #0f0f0f98;
+  .navbar {
+    background: #2a2a2a;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   }
-  button:active {
-    background-color: #0f0f0f69;
+
+  .nav-brand h1 {
+    color: #f5f7fa;
+  }
+
+  .nav-btn {
+    color: #ccc;
+  }
+
+  .nav-btn:hover {
+    background: #3a3a3a;
+    color: #f5f7fa;
+  }
+
+  .nav-btn.active {
+    background: #1976d2;
+    color: white;
   }
 }
-
 </style>
