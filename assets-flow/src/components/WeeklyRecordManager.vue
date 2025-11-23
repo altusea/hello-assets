@@ -4,8 +4,8 @@
       <h2>周记录</h2>
       <div class="header-actions">
         <select v-model="selectedWeek" @change="loadWeeklySummary" class="week-selector">
-          <option v-for="week in recentWeeks" :key="week.weekStartDate" :value="week.weekStartDate">
-            {{ formatWeekRange(week.weekStartDate) }}
+          <option v-for="week in recentWeeks" :key="week.recordDate" :value="week.recordDate">
+            {{ formatWeekRange(week.recordDate) }}
           </option>
         </select>
         <button @click="showAddForm = true" class="btn btn-primary">
@@ -17,7 +17,7 @@
     <!-- 当前周汇总 -->
     <div v-if="weeklySummary" class="weekly-summary">
       <div class="summary-header">
-        <h3>{{ formatWeekRange(weeklySummary.weekStartDate) }}</h3>
+        <h3>{{ formatWeekRange(weeklySummary.recordDate) }}</h3>
         <div class="total-balance">
           总资产: {{ formatCurrency(weeklySummary.totalBalance) }}
         </div>
@@ -90,8 +90,8 @@
         <p>暂无历史记录</p>
       </div>
       <div v-else class="history-list">
-        <div v-for="record in history" :key="record.weekStartDate" class="history-item">
-          <div class="history-week">{{ formatWeekRange(record.weekStartDate) }}</div>
+        <div v-for="record in history" :key="record.recordDate" class="history-item">
+          <div class="history-week">{{ formatWeekRange(record.recordDate) }}</div>
           <div class="history-total">{{ formatCurrency(record.totalBalance) }}</div>
           <button @click="viewHistoryDetail(record)" class="btn btn-outline">
             查看详情
@@ -103,7 +103,7 @@
     <!-- 历史详情弹窗 -->
     <div v-if="showHistoryDetail" class="modal-overlay" @click="closeHistoryDetail">
       <div class="modal" @click.stop>
-        <h3>{{ formatWeekRange(historyDetail?.weekStartDate || '') }} 详情</h3>
+        <h3>{{ formatWeekRange(historyDetail?.recordDate || '') }} 详情</h3>
         <div v-if="historyDetail" class="detail-accounts">
           <div v-for="account in historyDetail.accounts" :key="account.accountId" class="detail-account">
             <div class="detail-info">
@@ -129,7 +129,7 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
 import { StorageService } from '../storage';
-import { getWeekStartDate, formatCurrency, getAccountTypeLabel } from '../types';
+import { getRecordDate, formatCurrency, getAccountTypeLabel } from '../types';
 import type { WeeklySummary, Account } from '../types';
 
 const accounts = ref<Account[]>([]);
@@ -142,7 +142,7 @@ const showAddForm = ref(false);
 const showHistoryDetail = ref(false);
 const historyDetail = ref<WeeklySummary | null>(null);
 
-const targetWeek = computed(() => getWeekStartDate());
+const targetWeek = computed(() => getRecordDate());
 const balances = ref<Record<string, number>>({});
 
 const loadAccounts = () => {
@@ -160,13 +160,13 @@ const loadRecentWeeks = () => {
   history.value = StorageService.getAllWeeklySummaries();
 
   // 设置默认选中的周
-  const currentWeek = getWeekStartDate();
+  const currentWeek = getRecordDate();
   selectedWeek.value = currentWeek;
 
   // 如果当前周没有记录，添加到选项中
-  if (!recentWeeks.value.some(w => w.weekStartDate === currentWeek)) {
+  if (!recentWeeks.value.some(w => w.recordDate === currentWeek)) {
     const currentWeekOption = {
-      weekStartDate: currentWeek,
+      recordDate: currentWeek,
       totalBalance: 0,
       accounts: []
     };
@@ -178,7 +178,7 @@ const saveWeeklyRecords = () => {
   Object.entries(balances.value).forEach(([accountId, balance]) => {
     StorageService.saveWeeklyRecord({
       accountId,
-      weekStartDate: targetWeek.value,
+      recordDate: targetWeek.value,
       balance: balance || 0
     });
   });

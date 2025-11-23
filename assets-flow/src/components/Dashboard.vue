@@ -63,8 +63,8 @@
     <div class="recent-records">
       <h3>最近记录</h3>
       <div v-if="history.length > 0" class="records-list">
-        <div v-for="record in history.slice(0, 5)" :key="record.weekStartDate" class="record-item">
-          <div class="record-week">{{ formatWeekRange(record.weekStartDate) }}</div>
+        <div v-for="record in history.slice(0, 5)" :key="record.recordDate" class="record-item">
+          <div class="record-week">{{ formatWeekRange(record.recordDate) }}</div>
           <div class="record-total">{{ formatCurrency(record.totalBalance) }}</div>
           <div class="record-change" v-if="getWeeklyChange(record) !== 0">
             {{ formatChange(getWeeklyChange(record)) }}
@@ -156,7 +156,7 @@ const getPercentage = (value: number): string => {
 };
 
 const getWeeklyChange = (record: WeeklySummary): number => {
-  const index = history.value.findIndex(r => r.weekStartDate === record.weekStartDate);
+  const index = history.value.findIndex(r => r.recordDate === record.recordDate);
   if (index === -1 || index === history.value.length - 1) return 0;
 
   const current = record.totalBalance;

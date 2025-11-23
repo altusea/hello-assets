@@ -12,7 +12,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project Architecture
 
-This is a **weekly asset tracking application** built with Tauri + Vue 3 + TypeScript. The app helps users record their account balances weekly (with Sunday as the first day of the week).
+This is a **weekly asset tracking application** built with Tauri + Vue 3 + TypeScript. The app helps users record their account balances weekly (with Saturday as the record date).
 
 ### Core Data Model
 
@@ -21,7 +21,7 @@ This is a **weekly asset tracking application** built with Tauri + Vue 3 + TypeS
   - Stored in localStorage via `StorageService`
 
 - **WeeklyRecord**: Weekly balance snapshots for each account
-  - `weekStartDate`: Always Sunday date for the week
+  - `recordDate`: Always Saturday date for the record
   - Links to Account via `accountId`
 
 - **WeeklySummary**: Aggregated view of all accounts for a specific week
@@ -34,7 +34,7 @@ This is a **weekly asset tracking application** built with Tauri + Vue 3 + TypeS
   - Includes sample data initialization
 
 - **Type definitions** (`src/types.ts`): Complete TypeScript interfaces and utility functions
-  - Date helpers: `getWeekStartDate()` handles Sunday-as-first-day logic
+  - Date helpers: `getRecordDate()` handles Saturday-as-record-date logic
   - Currency formatting: `formatCurrency()` for CNY display
   - Account type helpers
 
@@ -49,7 +49,7 @@ This is a **weekly asset tracking application** built with Tauri + Vue 3 + TypeS
 
 1. All data persists in localStorage via StorageService
 2. Components call StorageService methods for data operations
-3. Date calculations use Sunday as week start (business requirement)
+3. Date calculations use Saturday as record date (business requirement)
 4. Currency display is CNY only (no internationalization needed)
 
 ### Port Configuration

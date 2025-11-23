@@ -9,14 +9,14 @@ export interface Account {
 export interface WeeklyRecord {
   id: string;
   accountId: string;
-  weekStartDate: string; // 周日日期，作为一周的开始
+  recordDate: string; // 周六日期，作为记录日期
   balance: number; // 余额（人民币，单位：元）
   createdAt: string;
   updatedAt: string;
 }
 
 export interface WeeklySummary {
-  weekStartDate: string;
+  recordDate: string;
   totalBalance: number;
   accounts: {
     accountId: string;
@@ -28,7 +28,7 @@ export interface WeeklySummary {
 
 export interface WeeklyNote {
   id: string;
-  weekStartDate: string;
+  recordDate: string;
   incomeNote?: string; // 收入备注
   expenseNote?: string; // 支出备注
   createdAt: string;
@@ -45,13 +45,14 @@ export interface AccountWithChanges {
   quarterlyChange: number; // 季度变动
 }
 
-// 获取当前周的开始日期（周日）
-export function getWeekStartDate(date: Date = new Date()): string {
+// 获取当前周的记录日期（周六）
+export function getRecordDate(date: Date = new Date()): string {
   const d = new Date(date);
   const day = d.getDay();
-  const diff = d.getDate() - day; // 调整到周日
-  const weekStart = new Date(d.setDate(diff));
-  return weekStart.toISOString().split('T')[0];
+  // 调整到周六 (day=6)
+  const diff = d.getDate() - day + 6;
+  const saturday = new Date(d.setDate(diff));
+  return saturday.toISOString().split('T')[0];
 }
 
 // 获取周数

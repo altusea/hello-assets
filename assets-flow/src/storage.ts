@@ -1,4 +1,4 @@
-import { Account, WeeklyRecord, WeeklySummary, WeeklyNote, AccountWithChanges, getWeekStartDate } from './types';
+import { Account, WeeklyRecord, WeeklySummary, WeeklyNote, AccountWithChanges, getRecordDate } from './types';
 
 const STORAGE_KEYS = {
   ACCOUNTS: 'assets_accounts',
@@ -63,7 +63,7 @@ export class StorageService {
 
     // 检查是否已存在相同的账户和周记录
     const existingIndex = records.findIndex(
-      r => r.accountId === record.accountId && r.weekStartDate === record.weekStartDate
+      r => r.accountId === record.accountId && r.recordDate === record.recordDate
     );
 
     const newRecord: WeeklyRecord = {
@@ -100,11 +100,11 @@ export class StorageService {
   }
 
   // 查询功能
-  static getWeeklySummary(weekStartDate: string): WeeklySummary | null {
+  static getWeeklySummary(recordDate: string): WeeklySummary | null {
     const records = this.getWeeklyRecords();
     const accounts = this.getAccounts();
 
-    const weekRecords = records.filter(r => r.weekStartDate === weekStartDate);
+    const weekRecords = records.filter(r => r.recordDate === recordDate);
 
     if (weekRecords.length === 0) return null;
 
@@ -121,7 +121,7 @@ export class StorageService {
     });
 
     return {
-      weekStartDate,
+      recordDate,
       totalBalance,
       accounts: accountDetails
     };
@@ -133,16 +133,16 @@ export class StorageService {
 
     // 按周分组
     const recordsByWeek = records.reduce((acc, record) => {
-      if (!acc[record.weekStartDate]) {
-        acc[record.weekStartDate] = [];
+      if (!acc[record.recordDate]) {
+        acc[record.recordDate] = [];
       }
-      acc[record.weekStartDate].push(record);
+      acc[record.recordDate].push(record);
       return acc;
     }, {} as Record<string, WeeklyRecord[]>);
 
     // 生成每周汇总
     return Object.entries(recordsByWeek)
-      .map(([weekStartDate, weekRecords]) => {
+      .map(([recordDate, weekRecords]) => {
         const totalBalance = weekRecords.reduce((sum, record) => sum + record.balance, 0);
 
         const accountDetails = weekRecords.map(record => {
@@ -156,12 +156,12 @@ export class StorageService {
         });
 
         return {
-          weekStartDate,
+          recordDate,
           totalBalance,
           accounts: accountDetails
         };
       })
-      .sort((a, b) => b.weekStartDate.localeCompare(a.weekStartDate)); // 按日期降序
+      .sort((a, b) => b.recordDate.localeCompare(a.recordDate)); // 按日期降序
   }
 
   static getRecentWeeks(count: number = 12): WeeklySummary[] {
@@ -172,7 +172,7 @@ export class StorageService {
     const records = this.getWeeklyRecords();
     return records
       .filter(r => r.accountId === accountId)
-      .sort((a, b) => b.weekStartDate.localeCompare(a.weekStartDate))
+      .sort((a, b) => b.recordDate.localeCompare(a.recordDate))
       .slice(0, limit);
   }
 
@@ -188,7 +188,7 @@ export class StorageService {
 
     // 检查是否已存在相同的周备注
     const existingIndex = notes.findIndex(
-      n => n.weekStartDate === note.weekStartDate
+      n => n.recordDate === note.recordDate
     );
 
     const newNote: WeeklyNote = {
@@ -208,13 +208,13 @@ export class StorageService {
     return newNote;
   }
 
-  static getWeeklyNote(weekStartDate: string): WeeklyNote | null {
+  static getWeeklyNote(recordDate: string): WeeklyNote | null {
     const notes = this.getWeeklyNotes();
-    return notes.find(n => n.weekStartDate === weekStartDate) || null;
+    return notes.find(n => n.recordDate === recordDate) || null;
   }
 
   // 变动趋势计算
-  static calculateAccountChanges(accountId: string, currentWeekStart: string): AccountWithChanges | null {
+  static calculateAccountChanges(accountId: string, currentRecordDate: string): AccountWithChanges | null {
     const records = this.getWeeklyRecords();
     const accounts = this.getAccounts();
     const account = accounts.find(a => a.id === accountId);
@@ -224,19 +224,19 @@ export class StorageService {
     // 按周排序
     const sortedRecords = records
       .filter(r => r.accountId === accountId)
-      .sort((a, b) => a.weekStartDate.localeCompare(b.weekStartDate));
+      .sort((a, b) => a.recordDate.localeCompare(b.recordDate));
 
     if (sortedRecords.length === 0) return null;
 
     // 当前余额
-    const currentRecord = sortedRecords.find(r => r.weekStartDate === currentWeekStart) ||
+    const currentRecord = sortedRecords.find(r => r.recordDate === currentRecordDate) ||
                         sortedRecords[sortedRecords.length - 1];
     const currentBalance = currentRecord.balance;
 
     // 计算各时期变动
-    const weeklyChange = this.calculateChangeForPeriod(sortedRecords, currentWeekStart, 1);
-    const monthlyChange = this.calculateChangeForPeriod(sortedRecords, currentWeekStart, 4); // 4周
-    const quarterlyChange = this.calculateChangeForPeriod(sortedRecords, currentWeekStart, 12); // 12周约3个月
+    const weeklyChange = this.calculateChangeForPeriod(sortedRecords, currentRecordDate, 1);
+    const monthlyChange = this.calculateChangeForPeriod(sortedRecords, currentRecordDate, 4); // 4周
+    const quarterlyChange = this.calculateChangeForPeriod(sortedRecords, currentRecordDate, 12); // 12周约3个月
 
     return {
       accountId,
@@ -251,32 +251,32 @@ export class StorageService {
 
   private static calculateChangeForPeriod(
     sortedRecords: WeeklyRecord[],
-    currentWeekStart: string,
+    currentRecordDate: string,
     weeksBack: number
   ): number {
-    const currentRecord = sortedRecords.find(r => r.weekStartDate === currentWeekStart) ||
+    const currentRecord = sortedRecords.find(r => r.recordDate === currentRecordDate) ||
                          sortedRecords[sortedRecords.length - 1];
 
     if (!currentRecord) return 0;
 
-    const currentDate = new Date(currentRecord.weekStartDate);
+    const currentDate = new Date(currentRecord.recordDate);
     const targetDate = new Date(currentDate);
     targetDate.setDate(targetDate.getDate() - (weeksBack * 7));
 
     // 找到目标时期最接近的记录
     const targetRecord = sortedRecords
-      .filter(r => new Date(r.weekStartDate) <= targetDate)
-      .sort((a, b) => b.weekStartDate.localeCompare(a.weekStartDate))[0];
+      .filter(r => new Date(r.recordDate) <= targetDate)
+      .sort((a, b) => b.recordDate.localeCompare(a.recordDate))[0];
 
-    if (!targetRecord || targetRecord.weekStartDate === currentRecord.weekStartDate) return 0;
+    if (!targetRecord || targetRecord.recordDate === currentRecord.recordDate) return 0;
 
     return currentRecord.balance - targetRecord.balance;
   }
 
-  static getAllAccountsWithChanges(currentWeekStart: string = getWeekStartDate()): AccountWithChanges[] {
+  static getAllAccountsWithChanges(currentRecordDate: string = getRecordDate()): AccountWithChanges[] {
     const accounts = this.getAccounts();
     return accounts
-      .map(account => this.calculateAccountChanges(account.id, currentWeekStart))
+      .map(account => this.calculateAccountChanges(account.id, currentRecordDate))
       .filter((item): item is AccountWithChanges => item !== null);
   }
 
@@ -317,11 +317,11 @@ export class StorageService {
       const createdAccounts = sampleAccounts.map(account => this.saveAccount(account));
 
       // 为当前周创建示例记录
-      const currentWeek = getWeekStartDate();
+      const currentWeek = getRecordDate();
       createdAccounts.forEach(account => {
         this.saveWeeklyRecord({
           accountId: account.id,
-          weekStartDate: currentWeek,
+          recordDate: currentWeek,
           balance: Math.floor(Math.random() * 10000) + 1000
         });
       });

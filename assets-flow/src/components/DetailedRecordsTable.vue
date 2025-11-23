@@ -4,8 +4,8 @@
       <h3>详细记录表</h3>
       <div class="table-controls">
         <select v-model="selectedWeek" @change="loadTableData" class="week-selector">
-          <option v-for="week in availableWeeks" :key="week.weekStartDate" :value="week.weekStartDate">
-            {{ formatWeekRange(week.weekStartDate) }}
+          <option v-for="week in availableWeeks" :key="week.recordDate" :value="week.recordDate">
+            {{ formatWeekRange(week.recordDate) }}
           </option>
         </select>
         <button @click="showNotesModal = true" class="btn btn-secondary">
@@ -39,9 +39,9 @@
           </tr>
         </thead>
         <tbody>
-          <tr v-for="record in tableData" :key="record.weekStartDate" :class="{ 'current-week': record.isCurrentWeek }">
+          <tr v-for="record in tableData" :key="record.recordDate" :class="{ 'current-week': record.isCurrentWeek }">
             <td class="time-cell">
-              {{ formatTime(record.weekStartDate) }}
+              {{ formatTime(record.recordDate) }}
               <span v-if="record.isCurrentWeek" class="current-indicator">本周</span>
             </td>
             <td v-for="account in accountColumns" :key="account.key" class="balance-cell">
@@ -57,10 +57,10 @@
             <td class="change-cell" :class="getChangeClass(record.quarterlyChange)">
               {{ formatChange(record.quarterlyChange) }}
             </td>
-            <td class="note-cell expense-note" @click="editNote(record.weekStartDate)">
+            <td class="note-cell expense-note" @click="editNote(record.recordDate)">
               {{ record.expenseNote || '点击添加' }}
             </td>
-            <td class="note-cell income-note" @click="editNote(record.weekStartDate)">
+            <td class="note-cell income-note" @click="editNote(record.recordDate)">
               {{ record.incomeNote || '点击添加' }}
             </td>
           </tr>
@@ -82,7 +82,7 @@
     <!-- 备注编辑弹窗 -->
     <div v-if="showNotesModal" class="modal-overlay" @click="closeNotesModal">
       <div class="modal notes-modal" @click.stop>
-        <h3>编辑备注 - {{ formatWeekRange(notesForm.weekStartDate) }}</h3>
+        <h3>编辑备注 - {{ formatWeekRange(notesForm.recordDate) }}</h3>
         <form @submit.prevent="saveNotes">
           <div class="form-group">
             <label for="incomeNote">收入备注</label>
@@ -115,11 +115,11 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
 import { StorageService } from '../storage';
-import { formatCurrency, getWeekStartDate } from '../types';
+import { formatCurrency, getRecordDate } from '../types';
 import type { WeeklySummary } from '../types';
 
 interface TableData {
-  weekStartDate: string;
+  recordDate: string;
   isCurrentWeek: boolean;
   totalBalance: number;
   weeklyChange: number;
@@ -136,7 +136,7 @@ const tableData = ref<TableData[]>([]);
 const showNotesModal = ref(false);
 
 const notesForm = ref({
-  weekStartDate: '',
+  recordDate: '',
   incomeNote: '',
   expenseNote: ''
 });
@@ -156,7 +156,7 @@ const accountColumns = [
 const loadAvailableWeeks = () => {
   availableWeeks.value = StorageService.getAllWeeklySummaries();
 
-  const currentWeek = getWeekStartDate();
+  const currentWeek = getRecordDate();
   selectedWeek.value = currentWeek;
 };
 
@@ -200,7 +200,7 @@ const loadTableData = () => {
     });
 
     // 获取备注
-    const note = notes.find(n => n.weekStartDate === record.weekStartDate);
+    const note = notes.find(n => n.recordDate === record.recordDate);
 
     // 计算变动（简化版本，基于总资产）
     const weeklyChange = index < history.length - 1 ?
@@ -211,8 +211,8 @@ const loadTableData = () => {
       record.totalBalance - history[index + 12].totalBalance : 0;
 
     return {
-      weekStartDate: record.weekStartDate,
-      isCurrentWeek: record.weekStartDate === getWeekStartDate(),
+      recordDate: record.recordDate,
+      isCurrentWeek: record.recordDate === getRecordDate(),
       totalBalance,
       weeklyChange,
       monthlyChange,
@@ -226,7 +226,7 @@ const loadTableData = () => {
 
 const formatTime = (dateString: string): string => {
   const date = new Date(dateString);
-  const isThisWeek = dateString === getWeekStartDate();
+  const isThisWeek = dateString === getRecordDate();
 
   if (isThisWeek) {
     return `${date.getMonth() + 1}/${date.getDate()} 晚`;
@@ -263,11 +263,11 @@ const getOverallAverage = (): number => {
   return tableData.value.reduce((sum, record) => sum + record.totalBalance, 0) / tableData.value.length || 0;
 };
 
-const editNote = (weekStartDate: string) => {
-  const note = StorageService.getWeeklyNote(weekStartDate);
+const editNote = (recordDate: string) => {
+  const note = StorageService.getWeeklyNote(recordDate);
 
   notesForm.value = {
-    weekStartDate,
+    recordDate,
     incomeNote: note?.incomeNote || '',
     expenseNote: note?.expenseNote || ''
   };
@@ -277,7 +277,7 @@ const editNote = (weekStartDate: string) => {
 
 const saveNotes = () => {
   StorageService.saveWeeklyNote({
-    weekStartDate: notesForm.value.weekStartDate,
+    recordDate: notesForm.value.recordDate,
     incomeNote: notesForm.value.incomeNote || undefined,
     expenseNote: notesForm.value.expenseNote || undefined
   });
@@ -289,7 +289,7 @@ const saveNotes = () => {
 const closeNotesModal = () => {
   showNotesModal.value = false;
   notesForm.value = {
-    weekStartDate: '',
+    recordDate: '',
     incomeNote: '',
     expenseNote: ''
   };
@@ -312,7 +312,7 @@ const generateCSV = (): string => {
   ];
 
   const rows = tableData.value.map(record => [
-    formatTime(record.weekStartDate),
+    formatTime(record.recordDate),
     ...accountColumns.map(col => record.balances[col.key] || 0),
     record.totalBalance,
     record.weeklyChange,
