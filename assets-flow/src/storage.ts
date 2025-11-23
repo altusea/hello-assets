@@ -1,8 +1,9 @@
-import { Account, WeeklyRecord, WeeklySummary, getWeekStartDate } from './types';
+import { Account, WeeklyRecord, WeeklySummary, WeeklyNote, AccountWithChanges, getWeekStartDate } from './types';
 
 const STORAGE_KEYS = {
   ACCOUNTS: 'assets_accounts',
-  WEEKLY_RECORDS: 'assets_weekly_records'
+  WEEKLY_RECORDS: 'assets_weekly_records',
+  WEEKLY_NOTES: 'assets_weekly_notes'
 };
 
 export class StorageService {
@@ -173,6 +174,110 @@ export class StorageService {
       .filter(r => r.accountId === accountId)
       .sort((a, b) => b.weekStartDate.localeCompare(a.weekStartDate))
       .slice(0, limit);
+  }
+
+  // 备注管理
+  static getWeeklyNotes(): WeeklyNote[] {
+    const data = localStorage.getItem(STORAGE_KEYS.WEEKLY_NOTES);
+    return data ? JSON.parse(data) : [];
+  }
+
+  static saveWeeklyNote(note: Omit<WeeklyNote, 'id' | 'createdAt' | 'updatedAt'>): WeeklyNote {
+    const notes = this.getWeeklyNotes();
+    const now = new Date().toISOString();
+
+    // 检查是否已存在相同的周备注
+    const existingIndex = notes.findIndex(
+      n => n.weekStartDate === note.weekStartDate
+    );
+
+    const newNote: WeeklyNote = {
+      ...note,
+      id: existingIndex >= 0 ? notes[existingIndex].id : this.generateId(),
+      createdAt: existingIndex >= 0 ? notes[existingIndex].createdAt : now,
+      updatedAt: now
+    };
+
+    if (existingIndex >= 0) {
+      notes[existingIndex] = newNote;
+    } else {
+      notes.push(newNote);
+    }
+
+    localStorage.setItem(STORAGE_KEYS.WEEKLY_NOTES, JSON.stringify(notes));
+    return newNote;
+  }
+
+  static getWeeklyNote(weekStartDate: string): WeeklyNote | null {
+    const notes = this.getWeeklyNotes();
+    return notes.find(n => n.weekStartDate === weekStartDate) || null;
+  }
+
+  // 变动趋势计算
+  static calculateAccountChanges(accountId: string, currentWeekStart: string): AccountWithChanges | null {
+    const records = this.getWeeklyRecords();
+    const accounts = this.getAccounts();
+    const account = accounts.find(a => a.id === accountId);
+
+    if (!account) return null;
+
+    // 按周排序
+    const sortedRecords = records
+      .filter(r => r.accountId === accountId)
+      .sort((a, b) => a.weekStartDate.localeCompare(b.weekStartDate));
+
+    if (sortedRecords.length === 0) return null;
+
+    // 当前余额
+    const currentRecord = sortedRecords.find(r => r.weekStartDate === currentWeekStart) ||
+                        sortedRecords[sortedRecords.length - 1];
+    const currentBalance = currentRecord.balance;
+
+    // 计算各时期变动
+    const weeklyChange = this.calculateChangeForPeriod(sortedRecords, currentWeekStart, 1);
+    const monthlyChange = this.calculateChangeForPeriod(sortedRecords, currentWeekStart, 4); // 4周
+    const quarterlyChange = this.calculateChangeForPeriod(sortedRecords, currentWeekStart, 12); // 12周约3个月
+
+    return {
+      accountId,
+      accountName: account.name,
+      accountType: account.type,
+      currentBalance,
+      weeklyChange,
+      monthlyChange,
+      quarterlyChange
+    };
+  }
+
+  private static calculateChangeForPeriod(
+    sortedRecords: WeeklyRecord[],
+    currentWeekStart: string,
+    weeksBack: number
+  ): number {
+    const currentRecord = sortedRecords.find(r => r.weekStartDate === currentWeekStart) ||
+                         sortedRecords[sortedRecords.length - 1];
+
+    if (!currentRecord) return 0;
+
+    const currentDate = new Date(currentRecord.weekStartDate);
+    const targetDate = new Date(currentDate);
+    targetDate.setDate(targetDate.getDate() - (weeksBack * 7));
+
+    // 找到目标时期最接近的记录
+    const targetRecord = sortedRecords
+      .filter(r => new Date(r.weekStartDate) <= targetDate)
+      .sort((a, b) => b.weekStartDate.localeCompare(a.weekStartDate))[0];
+
+    if (!targetRecord || targetRecord.weekStartDate === currentRecord.weekStartDate) return 0;
+
+    return currentRecord.balance - targetRecord.balance;
+  }
+
+  static getAllAccountsWithChanges(currentWeekStart: string = getWeekStartDate()): AccountWithChanges[] {
+    const accounts = this.getAccounts();
+    return accounts
+      .map(account => this.calculateAccountChanges(account.id, currentWeekStart))
+      .filter((item): item is AccountWithChanges => item !== null);
   }
 
   // 工具方法

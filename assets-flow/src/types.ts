@@ -1,7 +1,7 @@
 export interface Account {
   id: string;
   name: string;
-  type: 'bank' | 'cash' | 'stock' | 'other';
+  type: 'bank' | 'cash' | 'pay' | 'stock' | 'other';
   description?: string;
   createdAt: string;
 }
@@ -24,6 +24,25 @@ export interface WeeklySummary {
     accountType: string;
     balance: number;
   }[];
+}
+
+export interface WeeklyNote {
+  id: string;
+  weekStartDate: string;
+  incomeNote?: string; // 收入备注
+  expenseNote?: string; // 支出备注
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface AccountWithChanges {
+  accountId: string;
+  accountName: string;
+  accountType: string;
+  currentBalance: number;
+  weeklyChange: number; // 周变动
+  monthlyChange: number; // 4/5周变动
+  quarterlyChange: number; // 季度变动
 }
 
 // 获取当前周的开始日期（周日）
@@ -66,6 +85,7 @@ export function getAccountTypeLabel(type: Account['type']): string {
   const labels = {
     bank: '银行卡',
     cash: '现金',
+    pay: '电子支付',
     stock: '股票',
     other: '其他'
   };

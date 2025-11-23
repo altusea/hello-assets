@@ -3,9 +3,10 @@ import { ref, onMounted } from "vue";
 import Dashboard from "./components/Dashboard.vue";
 import AccountManager from "./components/AccountManager.vue";
 import WeeklyRecordManager from "./components/WeeklyRecordManager.vue";
+import DetailedRecordsTable from "./components/DetailedRecordsTable.vue";
 import { StorageService } from "./storage";
 
-const currentView = ref<'dashboard' | 'accounts' | 'records'>('dashboard');
+const currentView = ref<'dashboard' | 'accounts' | 'records' | 'table'>('dashboard');
 
 const navigateTo = (view: typeof currentView.value) => {
   currentView.value = view;
@@ -42,6 +43,12 @@ onMounted(() => {
           📝 记录
         </button>
         <button
+          @click="navigateTo('table')"
+          :class="['nav-btn', { active: currentView === 'table' }]"
+        >
+          📋 表格
+        </button>
+        <button
           @click="navigateTo('accounts')"
           :class="['nav-btn', { active: currentView === 'accounts' }]"
         >
@@ -59,6 +66,7 @@ onMounted(() => {
         @view-history="navigateTo('records')"
       />
       <WeeklyRecordManager v-else-if="currentView === 'records'" />
+      <DetailedRecordsTable v-else-if="currentView === 'table'" />
       <AccountManager v-else-if="currentView === 'accounts'" />
     </main>
   </div>
