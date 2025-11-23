@@ -114,7 +114,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { StorageService } from '../storage';
+import { storageService } from '../storage-factory';
 import { formatCurrency, getRecordDate } from '../types';
 import type { WeeklySummary } from '../types';
 
@@ -153,20 +153,20 @@ const accountColumns = [
 ];
 
 
-const loadAvailableWeeks = () => {
-  availableWeeks.value = StorageService.getAllWeeklySummaries();
+const loadAvailableWeeks = async () => {
+  availableWeeks.value = await storageService.getAllWeeklySummaries();
 
   const currentWeek = getRecordDate();
   selectedWeek.value = currentWeek;
 };
 
-const loadTableData = () => {
-  const history = StorageService.getAllWeeklySummaries();
-  const notes = StorageService.getWeeklyNotes();
+const loadTableData = async () => {
+  const history = await storageService.getAllWeeklySummaries();
+  const notes = await storageService.getWeeklyNotes();
 
   // 创建账户ID到列的映射
   const accountToColumn: Record<string, string> = {};
-  const accounts = StorageService.getAccounts();
+  const accounts = await storageService.getAccounts();
 
   accounts.forEach(account => {
     // 根据账户名称匹配到对应列
@@ -263,8 +263,8 @@ const getOverallAverage = (): number => {
   return tableData.value.reduce((sum, record) => sum + record.totalBalance, 0) / tableData.value.length || 0;
 };
 
-const editNote = (recordDate: string) => {
-  const note = StorageService.getWeeklyNote(recordDate);
+const editNote = async (recordDate: string) => {
+  const note = await storageService.getWeeklyNote(recordDate);
 
   notesForm.value = {
     recordDate,
@@ -275,15 +275,15 @@ const editNote = (recordDate: string) => {
   showNotesModal.value = true;
 };
 
-const saveNotes = () => {
-  StorageService.saveWeeklyNote({
+const saveNotes = async () => {
+  await storageService.saveWeeklyNote({
     recordDate: notesForm.value.recordDate,
     incomeNote: notesForm.value.incomeNote || undefined,
     expenseNote: notesForm.value.expenseNote || undefined
   });
 
   closeNotesModal();
-  loadTableData();
+  await loadTableData();
 };
 
 const closeNotesModal = () => {
@@ -327,9 +327,9 @@ const generateCSV = (): string => {
     .join('\n');
 };
 
-onMounted(() => {
-  loadAvailableWeeks();
-  loadTableData();
+onMounted(async () => {
+  await loadAvailableWeeks();
+  await loadTableData();
 });
 </script>
 

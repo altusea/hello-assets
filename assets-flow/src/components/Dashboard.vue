@@ -99,7 +99,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted } from 'vue';
-import { StorageService } from '../storage';
+import { storageService } from '../storage-factory';
 import { formatCurrency } from '../types';
 import type { WeeklySummary } from '../types';
 
@@ -136,9 +136,9 @@ const chartData = computed(() => {
   });
 });
 
-const loadData = () => {
-  accounts.value = StorageService.getAccounts();
-  history.value = StorageService.getAllWeeklySummaries();
+const loadData = async () => {
+  accounts.value = await storageService.getAccounts();
+  history.value = await storageService.getAllWeeklySummaries();
 };
 
 const getTrendText = (change: number): string => {

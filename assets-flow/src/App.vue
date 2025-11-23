@@ -4,17 +4,18 @@ import Dashboard from "./components/Dashboard.vue";
 import AccountManager from "./components/AccountManager.vue";
 import WeeklyRecordManager from "./components/WeeklyRecordManager.vue";
 import DetailedRecordsTable from "./components/DetailedRecordsTable.vue";
-import { StorageService } from "./storage";
+import StorageSettings from "./components/StorageSettings.vue";
+import { storageService } from "./storage-factory";
 
-const currentView = ref<'dashboard' | 'accounts' | 'records' | 'table'>('dashboard');
+const currentView = ref<'dashboard' | 'accounts' | 'records' | 'table' | 'settings'>('dashboard');
 
 const navigateTo = (view: typeof currentView.value) => {
   currentView.value = view;
 };
 
-const initializeApp = () => {
+const initializeApp = async () => {
   // 初始化示例数据（仅在没有数据时）
-  StorageService.initializeSampleData();
+  await storageService.initializeSampleData();
 };
 
 onMounted(() => {
@@ -54,6 +55,12 @@ onMounted(() => {
         >
           🏦 账户
         </button>
+        <button
+          @click="navigateTo('settings')"
+          :class="['nav-btn', { active: currentView === 'settings' }]"
+        >
+          ⚙️ 设置
+        </button>
       </div>
     </nav>
 
@@ -68,6 +75,7 @@ onMounted(() => {
       <WeeklyRecordManager v-else-if="currentView === 'records'" />
       <DetailedRecordsTable v-else-if="currentView === 'table'" />
       <AccountManager v-else-if="currentView === 'accounts'" />
+      <StorageSettings v-else-if="currentView === 'settings'" />
     </main>
   </div>
 </template>

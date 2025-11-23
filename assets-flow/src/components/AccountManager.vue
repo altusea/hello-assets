@@ -85,7 +85,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted } from 'vue';
-import { StorageService } from '../storage';
+import { storageService } from '../storage-factory';
 import type { Account } from '../types';
 import { getAccountTypeLabel } from '../types';
 
@@ -99,19 +99,19 @@ const formData = ref({
   description: ''
 });
 
-const loadAccounts = () => {
-  accounts.value = StorageService.getAccounts();
+const loadAccounts = async () => {
+  accounts.value = await storageService.getAccounts();
 };
 
-const saveAccount = () => {
+const saveAccount = async () => {
   if (editingAccount.value) {
-    StorageService.updateAccount(editingAccount.value.id, formData.value);
+    await storageService.updateAccount(editingAccount.value.id, formData.value);
   } else {
-    StorageService.saveAccount(formData.value);
+    await storageService.saveAccount(formData.value);
   }
 
   closeModal();
-  loadAccounts();
+  await loadAccounts();
 };
 
 const editAccount = (account: Account) => {
@@ -123,10 +123,10 @@ const editAccount = (account: Account) => {
   };
 };
 
-const deleteAccount = (accountId: string) => {
+const deleteAccount = async (accountId: string) => {
   if (confirm('确定要删除这个账户吗？删除后将同时删除相关的所有余额记录。')) {
-    StorageService.deleteAccount(accountId);
-    loadAccounts();
+    await storageService.deleteAccount(accountId);
+    await loadAccounts();
   }
 };
 

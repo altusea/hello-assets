@@ -128,7 +128,7 @@
 
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue';
-import { StorageService } from '../storage';
+import { storageService } from '../storage-factory';
 import { getRecordDate, formatCurrency, getAccountTypeLabel } from '../types';
 import type { WeeklySummary, Account } from '../types';
 
@@ -145,19 +145,19 @@ const historyDetail = ref<WeeklySummary | null>(null);
 const targetWeek = computed(() => getRecordDate());
 const balances = ref<Record<string, number>>({});
 
-const loadAccounts = () => {
-  accounts.value = StorageService.getAccounts();
+const loadAccounts = async () => {
+  accounts.value = await storageService.getAccounts();
 };
 
-const loadWeeklySummary = () => {
+const loadWeeklySummary = async () => {
   if (selectedWeek.value) {
-    weeklySummary.value = StorageService.getWeeklySummary(selectedWeek.value);
+    weeklySummary.value = await storageService.getWeeklySummary(selectedWeek.value);
   }
 };
 
-const loadRecentWeeks = () => {
-  recentWeeks.value = StorageService.getRecentWeeks(12);
-  history.value = StorageService.getAllWeeklySummaries();
+const loadRecentWeeks = async () => {
+  recentWeeks.value = await storageService.getRecentWeeks(12);
+  history.value = await storageService.getAllWeeklySummaries();
 
   // 设置默认选中的周
   const currentWeek = getRecordDate();
@@ -174,18 +174,18 @@ const loadRecentWeeks = () => {
   }
 };
 
-const saveWeeklyRecords = () => {
-  Object.entries(balances.value).forEach(([accountId, balance]) => {
-    StorageService.saveWeeklyRecord({
+const saveWeeklyRecords = async () => {
+  for (const [accountId, balance] of Object.entries(balances.value)) {
+    await storageService.saveWeeklyRecord({
       accountId,
       recordDate: targetWeek.value,
       balance: balance || 0
     });
-  });
+  }
 
   closeModal();
-  loadRecentWeeks();
-  loadWeeklySummary();
+  await loadRecentWeeks();
+  await loadWeeklySummary();
 };
 
 const viewHistoryDetail = (record: WeeklySummary) => {
