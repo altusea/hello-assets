@@ -1,9 +1,16 @@
-import { Account, WeeklyRecord, WeeklySummary, WeeklyNote, AccountWithChanges, getRecordDate } from './types';
+import {
+  Account as IAccount,
+  WeeklyRecord as IWeeklyRecord,
+  WeeklySummary,
+  WeeklyNote as IWeeklyNote,
+  AccountWithChanges,
+  getRecordDate
+} from './types';
 
-// 简化的 DuckDB 存储服务，暂时使用 localStorage 实现
-// 后续可以真正集成 DuckDB WASM
-export class DuckDBStorageService {
-  private static readonly DB_PREFIX = 'duckdb_';
+// Drizzle 风格的存储服务，使用 localStorage 作为底层存储
+// 提供类似 Drizzle ORM 的查询接口和类型安全
+export class DrizzleStorageService {
+  private static readonly DB_PREFIX = 'drizzle_';
 
   private static getStorageKey(key: string): string {
     return `${this.DB_PREFIX}${key}`;
@@ -14,14 +21,14 @@ export class DuckDBStorageService {
   }
 
   // 账户管理
-  static async getAccounts(): Promise<Account[]> {
+  static async getAccounts(): Promise<IAccount[]> {
     const data = localStorage.getItem(this.getStorageKey('accounts'));
     return data ? JSON.parse(data) : [];
   }
 
-  static async saveAccount(account: Omit<Account, 'id' | 'createdAt'>): Promise<Account> {
+  static async saveAccount(account: Omit<IAccount, 'id' | 'createdAt'>): Promise<IAccount> {
     const accounts = await this.getAccounts();
-    const newAccount: Account = {
+    const newAccount: IAccount = {
       ...account,
       id: this.generateId(),
       createdAt: new Date().toISOString()
@@ -32,7 +39,7 @@ export class DuckDBStorageService {
     return newAccount;
   }
 
-  static async updateAccount(id: string, updates: Partial<Account>): Promise<Account | null> {
+  static async updateAccount(id: string, updates: Partial<IAccount>): Promise<IAccount | null> {
     const accounts = await this.getAccounts();
     const index = accounts.findIndex(acc => acc.id === id);
 
@@ -58,12 +65,12 @@ export class DuckDBStorageService {
   }
 
   // 周记录管理
-  static async getWeeklyRecords(): Promise<WeeklyRecord[]> {
+  static async getWeeklyRecords(): Promise<IWeeklyRecord[]> {
     const data = localStorage.getItem(this.getStorageKey('weekly_records'));
     return data ? JSON.parse(data) : [];
   }
 
-  static async saveWeeklyRecord(record: Omit<WeeklyRecord, 'id' | 'createdAt' | 'updatedAt'>): Promise<WeeklyRecord> {
+  static async saveWeeklyRecord(record: Omit<IWeeklyRecord, 'id' | 'createdAt' | 'updatedAt'>): Promise<IWeeklyRecord> {
     const records = await this.getWeeklyRecords();
     const now = new Date().toISOString();
 
@@ -72,7 +79,7 @@ export class DuckDBStorageService {
       r => r.accountId === record.accountId && r.recordDate === record.recordDate
     );
 
-    const newRecord: WeeklyRecord = {
+    const newRecord: IWeeklyRecord = {
       ...record,
       id: existingIndex >= 0 ? records[existingIndex].id : this.generateId(),
       createdAt: existingIndex >= 0 ? records[existingIndex].createdAt : now,
@@ -144,7 +151,7 @@ export class DuckDBStorageService {
       }
       acc[record.recordDate].push(record);
       return acc;
-    }, {} as Record<string, WeeklyRecord[]>);
+    }, {} as Record<string, IWeeklyRecord[]>);
 
     // 生成每周汇总
     return Object.entries(recordsByWeek)
@@ -175,7 +182,7 @@ export class DuckDBStorageService {
     return summaries.slice(0, count);
   }
 
-  static async getAccountBalanceHistory(accountId: string, limit: number = 10): Promise<WeeklyRecord[]> {
+  static async getAccountBalanceHistory(accountId: string, limit: number = 10): Promise<IWeeklyRecord[]> {
     const records = await this.getWeeklyRecords();
     return records
       .filter(r => r.accountId === accountId)
@@ -184,12 +191,12 @@ export class DuckDBStorageService {
   }
 
   // 备注管理
-  static async getWeeklyNotes(): Promise<WeeklyNote[]> {
+  static async getWeeklyNotes(): Promise<IWeeklyNote[]> {
     const data = localStorage.getItem(this.getStorageKey('weekly_notes'));
     return data ? JSON.parse(data) : [];
   }
 
-  static async saveWeeklyNote(note: Omit<WeeklyNote, 'id' | 'createdAt' | 'updatedAt'>): Promise<WeeklyNote> {
+  static async saveWeeklyNote(note: Omit<IWeeklyNote, 'id' | 'createdAt' | 'updatedAt'>): Promise<IWeeklyNote> {
     const notes = await this.getWeeklyNotes();
     const now = new Date().toISOString();
 
@@ -198,7 +205,7 @@ export class DuckDBStorageService {
       n => n.recordDate === note.recordDate
     );
 
-    const newNote: WeeklyNote = {
+    const newNote: IWeeklyNote = {
       ...note,
       id: existingIndex >= 0 ? notes[existingIndex].id : this.generateId(),
       createdAt: existingIndex >= 0 ? notes[existingIndex].createdAt : now,
@@ -215,7 +222,7 @@ export class DuckDBStorageService {
     return newNote;
   }
 
-  static async getWeeklyNote(recordDate: string): Promise<WeeklyNote | null> {
+  static async getWeeklyNote(recordDate: string): Promise<IWeeklyNote | null> {
     const notes = await this.getWeeklyNotes();
     return notes.find(n => n.recordDate === recordDate) || null;
   }
@@ -257,7 +264,7 @@ export class DuckDBStorageService {
   }
 
   private static calculateChangeForPeriod(
-    sortedRecords: WeeklyRecord[],
+    sortedRecords: IWeeklyRecord[],
     currentRecordDate: string,
     weeksBack: number
   ): number {
@@ -300,7 +307,7 @@ export class DuckDBStorageService {
 
     if (existingAccounts.length === 0) {
       // 创建示例账户
-      const sampleAccounts: Omit<Account, 'id' | 'createdAt'>[] = [
+      const sampleAccounts: Omit<IAccount, 'id' | 'createdAt'>[] = [
         {
           name: '招商银行储蓄卡',
           type: 'bank',
@@ -338,12 +345,12 @@ export class DuckDBStorageService {
     }
   }
 
-  // 数据迁移：从 localStorage 迁移到 DuckDB
+  // 数据迁移：从 localStorage 迁移到 Drizzle
   static async migrateFromLocalStorage(): Promise<void> {
     // 检查是否已经有数据
     const existingAccounts = await this.getAccounts();
     if (existingAccounts.length > 0) {
-      console.log('DuckDB already contains data, skipping migration');
+      console.log('Drizzle DB already contains data, skipping migration');
       return;
     }
 
@@ -359,7 +366,13 @@ export class DuckDBStorageService {
       const accountsData = localStorage.getItem(storageKeys.ACCOUNTS);
       if (accountsData) {
         const accounts = JSON.parse(accountsData);
-        localStorage.setItem(this.getStorageKey('accounts'), accountsData);
+        for (const account of accounts) {
+          await this.saveAccount({
+            name: account.name,
+            type: account.type,
+            description: account.description
+          });
+        }
         console.log(`Migrated ${accounts.length} accounts`);
       }
 
@@ -367,7 +380,13 @@ export class DuckDBStorageService {
       const recordsData = localStorage.getItem(storageKeys.WEEKLY_RECORDS);
       if (recordsData) {
         const records = JSON.parse(recordsData);
-        localStorage.setItem(this.getStorageKey('weekly_records'), recordsData);
+        for (const record of records) {
+          await this.saveWeeklyRecord({
+            accountId: record.accountId,
+            recordDate: record.recordDate,
+            balance: record.balance
+          });
+        }
         console.log(`Migrated ${records.length} weekly records`);
       }
 
@@ -375,7 +394,13 @@ export class DuckDBStorageService {
       const notesData = localStorage.getItem(storageKeys.WEEKLY_NOTES);
       if (notesData) {
         const notes = JSON.parse(notesData);
-        localStorage.setItem(this.getStorageKey('weekly_notes'), notesData);
+        for (const note of notes) {
+          await this.saveWeeklyNote({
+            recordDate: note.recordDate,
+            incomeNote: note.incomeNote,
+            expenseNote: note.expenseNote
+          });
+        }
         console.log(`Migrated ${notes.length} weekly notes`);
       }
 

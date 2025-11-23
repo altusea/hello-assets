@@ -1,8 +1,8 @@
 import { Account, WeeklyRecord, WeeklySummary, WeeklyNote, AccountWithChanges, getRecordDate } from './types';
 import { StorageService } from './storage';
-import { DuckDBStorageService } from './duckdb-storage';
+import { DrizzleStorageService } from './drizzle-storage';
 
-export type StorageType = 'localStorage' | 'duckdb';
+export type StorageType = 'localStorage' | 'drizzle';
 
 // 存储服务接口，确保两个实现保持一致
 export interface IStorageService {
@@ -112,78 +112,79 @@ class LocalStorageAdapter implements IStorageService {
   }
 }
 
-// 存储服务适配器 - DuckDB 适配器
-class DuckDBAdapter implements IStorageService {
+
+// 存储服务适配器 - Drizzle 适配器
+class DrizzleAdapter implements IStorageService {
   async getAccounts(): Promise<Account[]> {
-    return DuckDBStorageService.getAccounts();
+    return DrizzleStorageService.getAccounts();
   }
 
   async saveAccount(account: Omit<Account, 'id' | 'createdAt'>): Promise<Account> {
-    return DuckDBStorageService.saveAccount(account);
+    return DrizzleStorageService.saveAccount(account);
   }
 
   async updateAccount(id: string, updates: Partial<Account>): Promise<Account | null> {
-    return DuckDBStorageService.updateAccount(id, updates);
+    return DrizzleStorageService.updateAccount(id, updates);
   }
 
   async deleteAccount(id: string): Promise<boolean> {
-    return DuckDBStorageService.deleteAccount(id);
+    return DrizzleStorageService.deleteAccount(id);
   }
 
   async getWeeklyRecords(): Promise<WeeklyRecord[]> {
-    return DuckDBStorageService.getWeeklyRecords();
+    return DrizzleStorageService.getWeeklyRecords();
   }
 
   async saveWeeklyRecord(record: Omit<WeeklyRecord, 'id' | 'createdAt' | 'updatedAt'>): Promise<WeeklyRecord> {
-    return DuckDBStorageService.saveWeeklyRecord(record);
+    return DrizzleStorageService.saveWeeklyRecord(record);
   }
 
   async deleteWeeklyRecord(id: string): Promise<boolean> {
-    return DuckDBStorageService.deleteWeeklyRecord(id);
+    return DrizzleStorageService.deleteWeeklyRecord(id);
   }
 
   async deleteWeeklyRecordsByAccount(accountId: string): Promise<void> {
-    return DuckDBStorageService.deleteWeeklyRecordsByAccount(accountId);
+    return DrizzleStorageService.deleteWeeklyRecordsByAccount(accountId);
   }
 
   async getWeeklySummary(recordDate: string): Promise<WeeklySummary | null> {
-    return DuckDBStorageService.getWeeklySummary(recordDate);
+    return DrizzleStorageService.getWeeklySummary(recordDate);
   }
 
   async getAllWeeklySummaries(): Promise<WeeklySummary[]> {
-    return DuckDBStorageService.getAllWeeklySummaries();
+    return DrizzleStorageService.getAllWeeklySummaries();
   }
 
   async getRecentWeeks(count: number = 12): Promise<WeeklySummary[]> {
-    return DuckDBStorageService.getRecentWeeks(count);
+    return DrizzleStorageService.getRecentWeeks(count);
   }
 
   async getAccountBalanceHistory(accountId: string, limit: number = 10): Promise<WeeklyRecord[]> {
-    return DuckDBStorageService.getAccountBalanceHistory(accountId, limit);
+    return DrizzleStorageService.getAccountBalanceHistory(accountId, limit);
   }
 
   async getWeeklyNotes(): Promise<WeeklyNote[]> {
-    return DuckDBStorageService.getWeeklyNotes();
+    return DrizzleStorageService.getWeeklyNotes();
   }
 
   async saveWeeklyNote(note: Omit<WeeklyNote, 'id' | 'createdAt' | 'updatedAt'>): Promise<WeeklyNote> {
-    return DuckDBStorageService.saveWeeklyNote(note);
+    return DrizzleStorageService.saveWeeklyNote(note);
   }
 
   async getWeeklyNote(recordDate: string): Promise<WeeklyNote | null> {
-    return DuckDBStorageService.getWeeklyNote(recordDate);
+    return DrizzleStorageService.getWeeklyNote(recordDate);
   }
 
   async calculateAccountChanges(accountId: string, currentRecordDate: string): Promise<AccountWithChanges | null> {
-    return DuckDBStorageService.calculateAccountChanges(accountId, currentRecordDate);
+    return DrizzleStorageService.calculateAccountChanges(accountId, currentRecordDate);
   }
 
   async getAllAccountsWithChanges(currentRecordDate: string = getRecordDate()): Promise<AccountWithChanges[]> {
-    return DuckDBStorageService.getAllAccountsWithChanges(currentRecordDate);
+    return DrizzleStorageService.getAllAccountsWithChanges(currentRecordDate);
   }
 
   async initializeSampleData(): Promise<void> {
-    return DuckDBStorageService.initializeSampleData();
+    return DrizzleStorageService.initializeSampleData();
   }
 }
 
@@ -203,8 +204,8 @@ export class StorageFactory {
       case 'localStorage':
         this.currentStorage = new LocalStorageAdapter();
         break;
-      case 'duckdb':
-        this.currentStorage = new DuckDBAdapter();
+      case 'drizzle':
+        this.currentStorage = new DrizzleAdapter();
         break;
       default:
         throw new Error(`Unsupported storage type: ${type}`);
@@ -223,25 +224,25 @@ export class StorageFactory {
   }
 
   // 数据迁移
-  static async migrateToDuckDB(): Promise<void> {
+  static async migrateToDrizzle(): Promise<void> {
     try {
-      console.log('Starting migration to DuckDB...');
+      console.log('Starting migration to Drizzle/SQLite...');
 
-      // 初始化 DuckDB
-      await this.getStorageService('duckdb');
+      // 初始化 Drizzle
+      await this.getStorageService('drizzle');
 
       // 执行迁移
-      await DuckDBStorageService.migrateFromLocalStorage();
+      await DrizzleStorageService.migrateFromLocalStorage();
 
-      console.log('Migration to DuckDB completed successfully');
+      console.log('Migration to Drizzle/SQLite completed successfully');
     } catch (error) {
-      console.error('Migration to DuckDB failed:', error);
+      console.error('Migration to Drizzle/SQLite failed:', error);
       throw error;
     }
   }
 
-  // 检查是否需要迁移
-  static async shouldMigrate(): Promise<boolean> {
+  // 检查是否需要迁移到 Drizzle
+  static async shouldMigrateToDrizzle(): Promise<boolean> {
     try {
       // 检查 localStorage 是否有数据
       const hasLocalStorageData = localStorage.getItem('assets_accounts') ||
@@ -252,11 +253,11 @@ export class StorageFactory {
         return false;
       }
 
-      // 检查 DuckDB 是否已有数据
-      const duckdbService = await this.getStorageService('duckdb');
-      const accounts = await duckdbService.getAccounts();
+      // 检查 Drizzle 是否已有数据
+      const drizzleService = await this.getStorageService('drizzle');
+      const accounts = await drizzleService.getAccounts();
 
-      return accounts.length === 0; // 如果 localStorage 有数据但 DuckDB 没有，则需要迁移
+      return accounts.length === 0; // 如果 localStorage 有数据但 Drizzle 没有，则需要迁移
     } catch (error) {
       console.error('Error checking migration status:', error);
       return false;

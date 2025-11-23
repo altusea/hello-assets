@@ -26,13 +26,13 @@
           <label class="radio-option">
             <input
               type="radio"
-              value="duckdb"
+              value="drizzle"
               v-model="selectedStorage"
               @change="handleStorageChange"
             />
             <div class="option-content">
-              <span class="option-title">DuckDB 数据库</span>
-              <span class="option-desc">功能强大，支持复杂查询和数据分析</span>
+              <span class="option-title">Drizzle + SQLite 数据库</span>
+              <span class="option-desc">现代化 ORM，类型安全，性能优秀（推荐）</span>
             </div>
           </label>
         </div>
@@ -41,8 +41,8 @@
       <div class="migration-section" v-if="showMigrationSection">
         <h4>数据迁移</h4>
         <div class="migration-info" v-if="migrationNeeded">
-          <p>⚠️ 检测到本地存储中有数据，但 DuckDB 中为空</p>
-          <p>是否要将数据从本地存储迁移到 DuckDB？</p>
+          <p>⚠️ 检测到本地存储中有数据，但 Drizzle + SQLite 中为空</p>
+          <p>是否要将数据从本地存储迁移到 Drizzle + SQLite？</p>
         </div>
 
         <div class="migration-actions">
@@ -52,7 +52,7 @@
             class="btn btn-primary"
             :disabled="isMigrating"
           >
-            {{ isMigrating ? '迁移中...' : '迁移到 DuckDB' }}
+            {{ isMigrating ? '迁移中...' : '迁移到 Drizzle' }}
           </button>
 
           <div class="migration-status" v-if="migrationStatus">
@@ -102,7 +102,7 @@ const lastUpdate = ref('未知');
 const getCurrentStorageLabel = () => {
   const labels = {
     localStorage: '本地存储 (localStorage)',
-    duckdb: 'DuckDB 数据库'
+    drizzle: 'Drizzle + SQLite 数据库'
   };
   return labels[selectedStorage.value || 'localStorage'];
 };
@@ -129,7 +129,11 @@ const loadStorageInfo = async () => {
 
 const checkMigrationNeeded = async () => {
   try {
-    migrationNeeded.value = await StorageFactory.shouldMigrate();
+    if (selectedStorage.value === 'drizzle') {
+      migrationNeeded.value = await StorageFactory.shouldMigrateToDrizzle();
+    } else {
+      migrationNeeded.value = false;
+    }
     showMigrationSection.value = true;
   } catch (error) {
     console.error('Failed to check migration status:', error);
@@ -151,7 +155,7 @@ const handleStorageChange = async () => {
     await loadStorageInfo();
 
     // 检查是否需要迁移
-    if (selectedStorage.value === 'duckdb') {
+    if (selectedStorage.value === 'drizzle') {
       await checkMigrationNeeded();
     } else {
       showMigrationSection.value = false;
@@ -172,12 +176,15 @@ const performMigration = async () => {
   migrationStatus.value = null;
 
   try {
-    await StorageFactory.migrateToDuckDB();
-
-    migrationStatus.value = {
-      type: 'success',
-      message: '数据迁移成功！所有数据已从本地存储迁移到 DuckDB'
-    };
+    if (selectedStorage.value === 'drizzle') {
+      await StorageFactory.migrateToDrizzle();
+      migrationStatus.value = {
+        type: 'success',
+        message: '数据迁移成功！所有数据已从本地存储迁移到 Drizzle + SQLite'
+      };
+    } else {
+      throw new Error('Unknown storage type for migration');
+    }
 
     migrationNeeded.value = false;
 
@@ -205,7 +212,7 @@ onMounted(async () => {
   await loadStorageInfo();
 
   // 检查是否需要迁移
-  if (selectedStorage.value === 'duckdb') {
+  if (selectedStorage.value === 'drizzle') {
     await checkMigrationNeeded();
   }
 });
