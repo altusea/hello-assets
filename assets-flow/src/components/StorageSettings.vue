@@ -13,6 +13,19 @@
           <label class="radio-option">
             <input
               type="radio"
+              value="sqlite"
+              v-model="selectedStorage"
+              @change="handleStorageChange"
+            />
+            <div class="option-content">
+              <span class="option-title">SQLite 数据库</span>
+              <span class="option-desc">本地数据库，性能优秀，数据持久化（推荐）</span>
+            </div>
+          </label>
+
+          <label class="radio-option">
+            <input
+              type="radio"
               value="localStorage"
               v-model="selectedStorage"
               @change="handleStorageChange"
@@ -22,27 +35,14 @@
               <span class="option-desc">简单快速，数据存储在浏览器本地</span>
             </div>
           </label>
-
-          <label class="radio-option">
-            <input
-              type="radio"
-              value="drizzle"
-              v-model="selectedStorage"
-              @change="handleStorageChange"
-            />
-            <div class="option-content">
-              <span class="option-title">Drizzle + SQLite 数据库</span>
-              <span class="option-desc">现代化 ORM，类型安全，性能优秀（推荐）</span>
-            </div>
-          </label>
         </div>
       </div>
 
       <div class="migration-section" v-if="showMigrationSection">
         <h4>数据迁移</h4>
         <div class="migration-info" v-if="migrationNeeded">
-          <p>⚠️ 检测到本地存储中有数据，但 Drizzle + SQLite 中为空</p>
-          <p>是否要将数据从本地存储迁移到 Drizzle + SQLite？</p>
+          <p>⚠️ 检测到本地存储中有数据，但 SQLite 数据库中为空</p>
+          <p>是否要将数据从本地存储迁移到 SQLite 数据库？</p>
         </div>
 
         <div class="migration-actions">
@@ -52,7 +52,7 @@
             class="btn btn-primary"
             :disabled="isMigrating"
           >
-            {{ isMigrating ? '迁移中...' : '迁移到 Drizzle' }}
+            {{ isMigrating ? '迁移中...' : '迁移到 SQLite' }}
           </button>
 
           <div class="migration-status" v-if="migrationStatus">
@@ -102,9 +102,10 @@ const lastUpdate = ref('未知');
 const getCurrentStorageLabel = () => {
   const labels = {
     localStorage: '本地存储 (localStorage)',
-    drizzle: 'Drizzle + SQLite 数据库'
+    sqlite: 'SQLite 数据库',
+    drizzle: 'Drizzle + SQLite 数据库' // 向后兼容
   };
-  return labels[selectedStorage.value || 'localStorage'];
+  return labels[selectedStorage.value || 'sqlite'];
 };
 
 const loadStorageInfo = async () => {
@@ -129,8 +130,8 @@ const loadStorageInfo = async () => {
 
 const checkMigrationNeeded = async () => {
   try {
-    if (selectedStorage.value === 'drizzle') {
-      migrationNeeded.value = await StorageFactory.shouldMigrateToDrizzle();
+    if (selectedStorage.value === 'sqlite') {
+      migrationNeeded.value = await StorageFactory.shouldMigrateToSQLite();
     } else {
       migrationNeeded.value = false;
     }
@@ -155,7 +156,7 @@ const handleStorageChange = async () => {
     await loadStorageInfo();
 
     // 检查是否需要迁移
-    if (selectedStorage.value === 'drizzle') {
+    if (selectedStorage.value === 'sqlite') {
       await checkMigrationNeeded();
     } else {
       showMigrationSection.value = false;
@@ -176,11 +177,11 @@ const performMigration = async () => {
   migrationStatus.value = null;
 
   try {
-    if (selectedStorage.value === 'drizzle') {
-      await StorageFactory.migrateToDrizzle();
+    if (selectedStorage.value === 'sqlite') {
+      await StorageFactory.migrateToSQLite();
       migrationStatus.value = {
         type: 'success',
-        message: '数据迁移成功！所有数据已从本地存储迁移到 Drizzle + SQLite'
+        message: '数据迁移成功！所有数据已从本地存储迁移到 SQLite 数据库'
       };
     } else {
       throw new Error('Unknown storage type for migration');
@@ -212,7 +213,7 @@ onMounted(async () => {
   await loadStorageInfo();
 
   // 检查是否需要迁移
-  if (selectedStorage.value === 'drizzle') {
+  if (selectedStorage.value === 'sqlite') {
     await checkMigrationNeeded();
   }
 });

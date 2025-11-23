@@ -5,9 +5,10 @@ import AccountManager from "./components/AccountManager.vue";
 import WeeklyRecordManager from "./components/WeeklyRecordManager.vue";
 import DetailedRecordsTable from "./components/DetailedRecordsTable.vue";
 import StorageSettings from "./components/StorageSettings.vue";
+import StatisticsChart from "./components/StatisticsChart.vue";
 import { storageService } from "./storage-factory";
 
-const currentView = ref<'dashboard' | 'accounts' | 'records' | 'table' | 'settings'>('dashboard');
+const currentView = ref<'dashboard' | 'accounts' | 'records' | 'table' | 'settings' | 'statistics'>('dashboard');
 
 const navigateTo = (view: typeof currentView.value) => {
   currentView.value = view;
@@ -50,6 +51,12 @@ onMounted(() => {
           📋 表格
         </button>
         <button
+          @click="navigateTo('statistics')"
+          :class="['nav-btn', { active: currentView === 'statistics' }]"
+        >
+          📈 统计
+        </button>
+        <button
           @click="navigateTo('accounts')"
           :class="['nav-btn', { active: currentView === 'accounts' }]"
         >
@@ -74,6 +81,7 @@ onMounted(() => {
       />
       <WeeklyRecordManager v-else-if="currentView === 'records'" />
       <DetailedRecordsTable v-else-if="currentView === 'table'" />
+      <StatisticsChart v-else-if="currentView === 'statistics'" />
       <AccountManager v-else-if="currentView === 'accounts'" />
       <StorageSettings v-else-if="currentView === 'settings'" />
     </main>

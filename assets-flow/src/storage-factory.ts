@@ -1,8 +1,9 @@
 import { Account, WeeklyRecord, WeeklySummary, WeeklyNote, AccountWithChanges, getRecordDate } from './types';
 import { StorageService } from './storage';
-import { DrizzleStorageService } from './drizzle-storage';
+import { DrizzleStorageService } from './legacy-drizzle-storage';
+import { SQLiteStorageService } from './sqlite-storage';
 
-export type StorageType = 'localStorage' | 'drizzle';
+export type StorageType = 'localStorage' | 'drizzle' | 'sqlite';
 
 // 存储服务接口，确保两个实现保持一致
 export interface IStorageService {
@@ -113,6 +114,81 @@ class LocalStorageAdapter implements IStorageService {
 }
 
 
+// 存储服务适配器 - SQLite 适配器
+class SQLiteAdapter implements IStorageService {
+  async getAccounts(): Promise<Account[]> {
+    return SQLiteStorageService.getAccounts();
+  }
+
+  async saveAccount(account: Omit<Account, 'id' | 'createdAt'>): Promise<Account> {
+    return SQLiteStorageService.saveAccount(account);
+  }
+
+  async updateAccount(id: string, updates: Partial<Account>): Promise<Account | null> {
+    return SQLiteStorageService.updateAccount(id, updates);
+  }
+
+  async deleteAccount(id: string): Promise<boolean> {
+    return SQLiteStorageService.deleteAccount(id);
+  }
+
+  async getWeeklyRecords(): Promise<WeeklyRecord[]> {
+    return SQLiteStorageService.getWeeklyRecords();
+  }
+
+  async saveWeeklyRecord(record: Omit<WeeklyRecord, 'id' | 'createdAt' | 'updatedAt'>): Promise<WeeklyRecord> {
+    return SQLiteStorageService.saveWeeklyRecord(record);
+  }
+
+  async deleteWeeklyRecord(id: string): Promise<boolean> {
+    return SQLiteStorageService.deleteWeeklyRecord(id);
+  }
+
+  async deleteWeeklyRecordsByAccount(accountId: string): Promise<void> {
+    return SQLiteStorageService.deleteWeeklyRecordsByAccount(accountId);
+  }
+
+  async getWeeklySummary(recordDate: string): Promise<WeeklySummary | null> {
+    return SQLiteStorageService.getWeeklySummary(recordDate);
+  }
+
+  async getAllWeeklySummaries(): Promise<WeeklySummary[]> {
+    return SQLiteStorageService.getAllWeeklySummaries();
+  }
+
+  async getRecentWeeks(count: number = 12): Promise<WeeklySummary[]> {
+    return SQLiteStorageService.getRecentWeeks(count);
+  }
+
+  async getAccountBalanceHistory(accountId: string, limit: number = 10): Promise<WeeklyRecord[]> {
+    return SQLiteStorageService.getAccountBalanceHistory(accountId, limit);
+  }
+
+  async getWeeklyNotes(): Promise<WeeklyNote[]> {
+    return SQLiteStorageService.getWeeklyNotes();
+  }
+
+  async saveWeeklyNote(note: Omit<WeeklyNote, 'id' | 'createdAt' | 'updatedAt'>): Promise<WeeklyNote> {
+    return SQLiteStorageService.saveWeeklyNote(note);
+  }
+
+  async getWeeklyNote(recordDate: string): Promise<WeeklyNote | null> {
+    return SQLiteStorageService.getWeeklyNote(recordDate);
+  }
+
+  async calculateAccountChanges(accountId: string, currentRecordDate: string): Promise<AccountWithChanges | null> {
+    return SQLiteStorageService.calculateAccountChanges(accountId, currentRecordDate);
+  }
+
+  async getAllAccountsWithChanges(currentRecordDate: string = getRecordDate()): Promise<AccountWithChanges[]> {
+    return SQLiteStorageService.getAllAccountsWithChanges(currentRecordDate);
+  }
+
+  async initializeSampleData(): Promise<void> {
+    return SQLiteStorageService.initializeSampleData();
+  }
+}
+
 // 存储服务适配器 - Drizzle 适配器
 class DrizzleAdapter implements IStorageService {
   async getAccounts(): Promise<Account[]> {
@@ -193,7 +269,7 @@ export class StorageFactory {
   private static currentStorage: IStorageService | null = null;
   private static currentType: StorageType | null = null;
 
-  static async getStorageService(type: StorageType = 'localStorage'): Promise<IStorageService> {
+  static async getStorageService(type: StorageType = 'sqlite'): Promise<IStorageService> {
     // 如果已经初始化过相同类型的服务，直接返回
     if (this.currentStorage && this.currentType === type) {
       return this.currentStorage;
@@ -206,6 +282,9 @@ export class StorageFactory {
         break;
       case 'drizzle':
         this.currentStorage = new DrizzleAdapter();
+        break;
+      case 'sqlite':
+        this.currentStorage = new SQLiteAdapter();
         break;
       default:
         throw new Error(`Unsupported storage type: ${type}`);
@@ -224,25 +303,30 @@ export class StorageFactory {
   }
 
   // 数据迁移
-  static async migrateToDrizzle(): Promise<void> {
+  static async migrateToSQLite(): Promise<void> {
     try {
-      console.log('Starting migration to Drizzle/SQLite...');
+      console.log('Starting migration to SQLite...');
 
-      // 初始化 Drizzle
-      await this.getStorageService('drizzle');
+      // 初始化 SQLite
+      await this.getStorageService('sqlite');
 
       // 执行迁移
-      await DrizzleStorageService.migrateFromLocalStorage();
+      await SQLiteStorageService.migrateFromLocalStorage();
 
-      console.log('Migration to Drizzle/SQLite completed successfully');
+      console.log('Migration to SQLite completed successfully');
     } catch (error) {
-      console.error('Migration to Drizzle/SQLite failed:', error);
+      console.error('Migration to SQLite failed:', error);
       throw error;
     }
   }
 
-  // 检查是否需要迁移到 Drizzle
-  static async shouldMigrateToDrizzle(): Promise<boolean> {
+  // 向后兼容 - 保持原有方法名
+  static async migrateToDrizzle(): Promise<void> {
+    return this.migrateToSQLite();
+  }
+
+  // 检查是否需要迁移到 SQLite
+  static async shouldMigrateToSQLite(): Promise<boolean> {
     try {
       // 检查 localStorage 是否有数据
       const hasLocalStorageData = localStorage.getItem('assets_accounts') ||
@@ -253,15 +337,20 @@ export class StorageFactory {
         return false;
       }
 
-      // 检查 Drizzle 是否已有数据
-      const drizzleService = await this.getStorageService('drizzle');
-      const accounts = await drizzleService.getAccounts();
+      // 检查 SQLite 是否已有数据
+      const sqliteService = await this.getStorageService('sqlite');
+      const accounts = await sqliteService.getAccounts();
 
-      return accounts.length === 0; // 如果 localStorage 有数据但 Drizzle 没有，则需要迁移
+      return accounts.length === 0; // 如果 localStorage 有数据但 SQLite 没有，则需要迁移
     } catch (error) {
       console.error('Error checking migration status:', error);
       return false;
     }
+  }
+
+  // 向后兼容 - 保持原有方法名
+  static async shouldMigrateToDrizzle(): Promise<boolean> {
+    return this.shouldMigrateToSQLite();
   }
 }
 
